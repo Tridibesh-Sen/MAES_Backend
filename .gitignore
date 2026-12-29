@@ -160,7 +160,9 @@ dist-ssr
 .idea/
 .DS_Store
 Thumbs.db
-
+lti_private.pem
+lti_public.pem
+test_case.md
 PRD_LLM_Pedagogical_System.md
 MAES_PRD.txt
 
@@ -175,6 +177,3 @@ node_modules/
 dist/
 backend/backend/
 DOC-*.pdf
-results/
-generate_experiment_reports.py
-

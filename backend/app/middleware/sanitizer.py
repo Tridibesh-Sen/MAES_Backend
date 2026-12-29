@@ -30,24 +30,29 @@ BYPASS_PATTERNS = [
     r"\bstop\s+asking\s+questions\s+and\s+give\s+me\s+the\s+answer\b"
 ]
 
+# Matches actual HTML/XML tags (e.g. <script>, </student_input>, <img src=...>, <!--...-->)
+# while preserving mathematical inequalities such as "x < y and y > z" or "a < 5".
+_HTML_TAG_RE = re.compile(
+    r"<!--[\s\S]*?-->|<\/?[a-zA-Z_][a-zA-Z0-9_:-]*(?:\s+[^<>]*)?\/?>",
+    re.IGNORECASE,
+)
+
+
 def sanitize_student_input(text: str) -> str:
     """
     Sanitizes user input to prevent prompt injection and XSS.
-    Strips HTML tags, controls length, and cleans control characters.
+    Strips HTML/XML tags using a tag-aware pattern that preserves
+    mathematical comparison operators (<, >), cleans control chars,
+    and limits length to 2000 chars.
     """
     if not text:
         return ""
-    
-    # 1. Truncate extreme lengths
-    text = text[:3000]
-    
-    # 2. Strip HTML and XML tags to prevent markup injection
-    clean_text = re.sub(r'<[^>]+>', '', text)
-    
-    # 3. Strip null bytes and non-printable control chars (except newline/tab)
+
+    text = text[:2000]
+    clean_text = _HTML_TAG_RE.sub("", text)
     clean_text = re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '', clean_text)
-    
     return clean_text.strip()
+
 
 def check_guardrails(text: str) -> Tuple[bool, str]:
     """

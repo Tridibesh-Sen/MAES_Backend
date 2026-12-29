@@ -28,12 +28,19 @@ class Settings(BaseSettings):
     mistral_agent_s_key: str = ""
     groq_agent_b_key: str = ""
     groq_dvs_key: str = ""
+    agent_a_groq_api_key: str | None = None
+    agent_b_groq_api_key: str | None = None
+    agent_p_groq_api_key: str | None = None
+    agent_dvs_groq_api_key: str | None = None
+    agent_s_groq_api_key: str | None = None
+    gcd_groq_api_key: str | None = None
+    judge_groq_api_key: str | None = None
     
-    # Model selections
-    agent_a_model: str = "codestral-latest"
-    agent_b_model: str = "qwen/qwen3.8-27b"
-    agent_p_model: str = "codestral-latest"
-    fallback_model: str = "ministral-8b-latest"
+    # Model selections (Groq-primary across all agents)
+    agent_a_model: str = "openai/gpt-oss-20b"
+    agent_b_model: str = "openai/gpt-oss-20b"
+    agent_p_model: str = "openai/gpt-oss-20b"
+    fallback_model: str = "openai/gpt-oss-safeguard-20b"
     
     session_ttl_minutes: int = 30
 

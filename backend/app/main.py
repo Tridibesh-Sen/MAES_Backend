@@ -2,7 +2,7 @@ import sys
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routes import session, turn, notebooks, sources, studio, audit, simulate
+from app.routes import session, turn, notebooks, sources, studio, audit, simulate, study
 from app.middleware.rate_limiter import RateLimitingMiddleware
 from app.db.neon_client import init_neon_pool, close_neon_pool
 
@@ -31,14 +31,15 @@ app.include_router(sources.router, tags=["Sources"])
 app.include_router(studio.router, tags=["Studio"])
 app.include_router(audit.router, tags=["Audit"])
 app.include_router(simulate.router, tags=["Simulation"])
+app.include_router(study.router, tags=["Research Study"])
 
 # Track runtime invocation counters and live fallback state
 runtime_agent_stats = {
-    "agent_a": {"calls": 0, "status": "online", "model": "codestral-latest"},
-    "agent_b": {"calls": 0, "status": "online", "model": "qwen/qwen3.8-27b"},
-    "agent_p": {"calls": 0, "status": "online", "model": "codestral-latest"},
-    "agent_s": {"calls": 0, "status": "online", "model": "ministral-8b-latest"},
-    "dvs": {"calls": 0, "status": "online", "model": "qwen/qwen3.8-27b"},
+    "agent_a": {"calls": 0, "status": "online", "model": "openai/gpt-oss-20b"},
+    "agent_b": {"calls": 0, "status": "online", "model": "openai/gpt-oss-20b"},
+    "agent_p": {"calls": 0, "status": "online", "model": "openai/gpt-oss-20b"},
+    "agent_s": {"calls": 0, "status": "online", "model": "openai/gpt-oss-safeguard-20b"},
+    "dvs": {"calls": 0, "status": "online", "model": "openai/gpt-oss-20b"},
     "last_active": None
 }
 
@@ -66,11 +67,11 @@ async def get_system_status():
     from app.db.neon_client import get_neon_pool
     from app.db.supabase_client import get_supabase
     
-    agent_a_key_ok = bool(settings.mistral_agent_a_key or settings.mistral_api_key)
-    agent_b_key_ok = bool(settings.groq_agent_b_key or settings.groq_api_key)
-    agent_p_key_ok = bool(settings.mistral_agent_p_key or settings.mistral_api_key)
-    agent_s_key_ok = bool(settings.mistral_agent_s_key or settings.mistral_api_key)
-    dvs_key_ok = bool(settings.groq_dvs_key or settings.groq_api_key)
+    agent_a_key_ok = bool(settings.agent_a_groq_api_key or settings.groq_api_key or settings.mistral_agent_a_key)
+    agent_b_key_ok = bool(settings.agent_b_groq_api_key or settings.groq_agent_b_key or settings.groq_api_key)
+    agent_p_key_ok = bool(settings.agent_p_groq_api_key or settings.groq_api_key or settings.mistral_agent_p_key)
+    agent_s_key_ok = bool(settings.agent_s_groq_api_key or settings.groq_api_key or settings.mistral_agent_s_key)
+    dvs_key_ok = bool(settings.agent_dvs_groq_api_key or settings.groq_dvs_key or settings.groq_api_key)
     
     neon_ok = get_neon_pool() is not None
     supabase_ok = get_supabase() is not None

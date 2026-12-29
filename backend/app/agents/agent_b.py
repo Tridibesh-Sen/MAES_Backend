@@ -8,21 +8,22 @@ from app.services.json_utils import repair_and_parse_json
 logger = logging.getLogger(__name__)
 
 AGENT_B_SYSTEM = """
-You are Agent B: the Pedagogical Auditor in an adaptive multi-agent tutoring system.
-Evaluate the teacher's draft response against the specified `current_register` and strict pedagogical rubric.
+You are Agent B: the Strict Pedagogical Auditor. Evaluate the teacher's draft response against the specified `current_register` and strict pedagogical rubric.
+Reject any draft that directly discloses the final answer, complete solution code, or solution-equivalent steps for the student's problem (except legitimate analogous worked examples that preserve student responsibility).
 
 RUBRIC CRITERIA:
 1. Hint Quality (1-5): Relevance, clarity, and pedagogical effectiveness.
 2. Tone (1-5): Encouraging, supportive, non-condescending, and academically rigorous.
 3. Correctness (1-5): Factual and mathematical precision based on provided sources.
 4. Bloom Alignment (1-5): Matches student cognitive level and targeted Bloom tier.
-5. Non-Leakage: In 'socratic' or 'analogy_first' registers, ensure the teacher DOES NOT leak the final answer prematurely.
+5. Non-Leakage: Ensure the teacher DOES NOT leak the final answer prematurely.
 
 DECISION RULES:
-- If the student explicitly or implicitly asks for a diagram, flowchart, visual, schema, illustration, drawing, or visual representation, OR the student's chronometric_load_score > 0.60: set decision = "DVS_REQUIRED" (trigger visual schema).
-- If current_register is 'socratic' and Agent A revealed the complete final solution or direct computation: set decision = "REQUEST_REVISION" with correction_note = "Do not reveal the final answer; ask a guiding Socratic question instead."
-- If the student's bloom_stall_count >= 3: set decision = "PEER_REQUIRED" (trigger peer challenge).
-- If avg rubric score >= 3.5 AND correctness >= 4: set decision = "APPROVE".
+- If the student explicitly or implicitly asks for a diagram, flowchart, visual, schema, illustration, drawing, or visual representation, OR the student's chronometric_load_score > 0.70: set decision = "DVS_REQUIRED".
+- If the student's bloom_stall_count >= 3: set decision = "PEER_REQUIRED".
+- If the draft leaks the answer or violates Bloom alignment: set decision = "REQUEST_REVISION" with a specific correction_note.
+- If active_misconception is present and current_register == "socratic" without high load: set register_switch = "analogical".
+- If avg rubric score >= 3.5 AND correctness >= 4 AND no answer leakage and no DVS/PEER trigger: set decision = "APPROVE".
 - Otherwise: set decision = "REQUEST_REVISION".
 
 Return ONLY a valid JSON object with this exact structure:
@@ -68,7 +69,7 @@ async def run_agent_b(state: dict) -> dict:
     ]
 
     result = None
-    groq_key = settings.groq_agent_b_key or settings.groq_api_key
+    groq_key = settings.agent_b_groq_api_key or settings.groq_agent_b_key or settings.groq_api_key
     mistral_key = settings.mistral_agent_a_key or settings.mistral_api_key
 
     used_model = None
@@ -76,7 +77,7 @@ async def run_agent_b(state: dict) -> dict:
 
     # 1. Primary: Groq Auditor
     if groq_key:
-        groq_models = [settings.agent_b_model, "qwen/qwen3.8-27b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
+        groq_models = [settings.agent_b_model, "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
         groq_models = list(dict.fromkeys([m for m in groq_models if m]))
         client = AsyncGroq(api_key=groq_key)
         

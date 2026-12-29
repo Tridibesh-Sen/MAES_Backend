@@ -183,23 +183,45 @@ async def process_turn(
             dvs_payload = final_state.get("dvs_payload")
             peer_challenge = final_state.get("peer_challenge", False)
 
-            # Phase 3 Component 5: Stream the hint word-by-word via Groq
+            # Final-response hybrid leakage audit before delivery
             try:
-                groq_key = settings.groq_agent_b_key or settings.groq_api_key
+                from app.services.leakage_detector import detect_hybrid_leakage
+                leak_audit = detect_hybrid_leakage(hint, [], register=new_register)
+                if leak_audit["leaked"]:
+                    await log_event(
+                        session_id=req.session_id,
+                        student_id=context.get("student_id", ""),
+                        event_type="leakage_guard",
+                        text=f"Hybrid leakage audit flagged potential solution-equivalent hint ({leak_audit['leak_type']}).",
+                        status="alert",
+                    )
+            except Exception:
+                pass
+
+            # Phase 3 Component 5: Stream the hint word-by-word via Groq (Agent A key)
+            try:
+                groq_key = settings.agent_a_groq_api_key or settings.groq_agent_b_key or settings.groq_api_key
                 if not groq_key:
                     raise ValueError("No Groq API key available for streaming")
                 groq_client = AsyncGroq(api_key=groq_key)
-                stream_model = settings.agent_b_model or "qwen/qwen3.8-27b"
-                stream = await groq_client.chat.completions.create(
-                    model=stream_model,
-                    messages=[
-                        {"role": "system", "content": "Restate the following hint clearly and naturally for a student. Do not change the meaning, and if the hint contains questions, a quiz, or a list, you MUST preserve them exactly. Output plain text only, no JSON."},
-                        {"role": "user", "content": hint}
-                    ],
-                    temperature=0.3,
-                    max_tokens=1000,
-                    stream=True
-                )
+                stream = None
+                for s_model in ("openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b", "qwen/qwen3.8-27b"):
+                    try:
+                        stream = await groq_client.chat.completions.create(
+                            model=s_model,
+                            messages=[
+                                {"role": "system", "content": "Restate the following hint clearly and naturally for a student. Do not change the meaning, and if the hint contains questions, a quiz, or a list, you MUST preserve them exactly. Output plain text only, no JSON."},
+                                {"role": "user", "content": hint}
+                            ],
+                            temperature=0.3,
+                            max_tokens=1000,
+                            stream=True
+                        )
+                        break
+                    except Exception:
+                        continue
+                if stream is None:
+                    raise RuntimeError("All Groq streaming models failed")
                 streamed_hint = ""
                 async for chunk in stream:
                     token = chunk.choices[0].delta.content or ""

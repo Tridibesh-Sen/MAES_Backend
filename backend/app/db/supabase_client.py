@@ -39,6 +39,22 @@ def update_learner_model(student_id: str, updates: dict):
     except Exception:
         pass
 
+
+def upsert_concept_memory_supabase(student_id: str, concept: str, mastery: float, stability: float, decay_lambda: float = 0.10, last_retention: float = 1.0) -> dict:
+    """Persists concept-level retention/stability inside Supabase learner_models.mastery_levels JSONB."""
+    import datetime
+    existing = get_learner_model(student_id)
+    levels = dict(existing.get("mastery_levels") or {})
+    levels[concept] = {
+        "mastery": round(mastery, 4),
+        "stability": round(stability, 4),
+        "decay_lambda": decay_lambda,
+        "last_retention": round(last_retention, 4),
+        "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    }
+    update_learner_model(student_id, {"mastery_levels": levels})
+    return levels
+
 def create_session(session_id: str, student_id: str, domain: str, notebook_id: str = None):
     if not supabase:
         return

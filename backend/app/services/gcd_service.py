@@ -7,18 +7,25 @@ import logging
 import json
 from groq import AsyncGroq
 from app.config import settings
+from app.services.epistemic_dag_service import compute_retention, update_concept_stability, propagate_multihop_decay
 
 logger = logging.getLogger(__name__)
 
-GCD_CLASSIFY_PROMPT = """You are a pedagogical misconception detector. Analyze the student's message and determine if it reveals a clear conceptual misconception.
+GCD_CLASSIFY_PROMPT = """You are a pedagogical misconception detector. Analyze the student's message and classify the cognitive error type.
 
-A misconception is a specific wrong belief about how something works (not just a mistake or uncertainty).
+Distinguish strictly between:
+- "persistent_misconception": a specific wrong conceptual belief or mental model about how something works.
+- "careless_mistake": an arithmetic slip or minor oversight with correct conceptual reasoning.
+- "syntax_error": a programming punctuation/typo issue without conceptual confusion.
+- "temporary_uncertainty": asking for clarification or expressing hesitation without a wrong belief.
+- "none": no error or misconception present.
 
 Respond with JSON only:
 {
+  "error_category": "persistent_misconception|careless_mistake|syntax_error|temporary_uncertainty|none",
   "has_misconception": true|false,
   "concept": "name of the concept involved",
-  "misconception_text": "brief description of what the student believes incorrectly (null if none)"
+  "misconception_text": "brief description of the conceptual wrong belief (null unless error_category is persistent_misconception)"
 }"""
 
 
@@ -29,17 +36,16 @@ async def detect_and_log_misconception(
     bloom_tag: str
 ) -> None:
     """
-    Uses Groq to classify if the student message reveals a conceptual misconception.
-    If detected, logs to gcd_profiles in Neon DB.
-    Called as a BackgroundTask after each turn.
+    Uses Groq (dedicated GCD key) to classify persistent misconceptions vs. careless/syntax errors.
+    If a persistent misconception is detected, logs to gcd_profiles in Neon DB.
     """
     try:
-        groq_key = settings.groq_api_key or settings.groq_agent_b_key
+        groq_key = settings.gcd_groq_api_key or settings.groq_api_key or settings.groq_agent_b_key
         if not groq_key:
             return
         client = AsyncGroq(api_key=groq_key)
         response = await client.chat.completions.create(
-            model=settings.agent_b_model,
+            model="openai/gpt-oss-20b",
             messages=[
                 {"role": "system", "content": GCD_CLASSIFY_PROMPT},
                 {"role": "user", "content": f"Student message: \"{student_message}\"\nBloom level detected: {bloom_tag}"}
@@ -52,7 +58,10 @@ async def detect_and_log_misconception(
         from app.services.json_utils import repair_and_parse_json
         result = repair_and_parse_json(response.choices[0].message.content)
 
-        if result.get("has_misconception") and result.get("misconception_text"):
+        is_persistent = result.get("error_category") == "persistent_misconception" or (
+            bool(result.get("has_misconception")) and result.get("error_category") not in ("careless_mistake", "syntax_error", "temporary_uncertainty")
+        )
+        if is_persistent and result.get("misconception_text"):
             # Log to Neon gcd_profiles
             try:
                 from app.db.neon_client import get_neon_pool

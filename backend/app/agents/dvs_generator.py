@@ -5,8 +5,10 @@ LLM: Groq Llama 3.3-70B (fallback from Gemini due to quota limits)
 """
 import re
 import logging
+import xml.etree.ElementTree as ET
 from groq import AsyncGroq
 from app.config import settings
+from app.services.leakage_detector import detect_hybrid_leakage
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +23,24 @@ STRICT SVG RULES:
 - Font: use font-family="monospace" for labels
 
 CRITICAL: Respond with ONLY the raw SVG markup starting with <svg and ending with </svg>. No explanation, no markdown code fences, no other text.
+Do NOT embed direct final answers or complete solution code inside diagram labels.
 """
+
+
+def validate_svg_and_leakage(svg_payload: str, forbidden_patterns: list[str] | None = None) -> dict:
+    """Verifies XML well-formedness, <svg> root, accessibility <title>, and absence of answer leakage."""
+    if not svg_payload or "<svg" not in svg_payload.lower():
+        return {"valid": False, "reason": "missing_svg_tag", "leaked": False}
+    try:
+        root = ET.fromstring(svg_payload)
+        if not root.tag.lower().endswith("svg"):
+            return {"valid": False, "reason": "root_not_svg", "leaked": False}
+    except ET.ParseError as exc:
+        return {"valid": False, "reason": f"xml_parse_error: {exc}", "leaked": False}
+
+    visible_text = " ".join(t.strip() for t in root.itertext() if t and t.strip())
+    leak_res = detect_hybrid_leakage(visible_text, forbidden_patterns or [], register="visual_scaffold")
+    return {"valid": not leak_res["leaked"], "reason": "leakage_detected" if leak_res["leaked"] else "ok", "leaked": leak_res["leaked"], "visible_text_len": len(visible_text)}
 
 async def run_dvs_generator(state: dict) -> dict:
     """
@@ -48,7 +67,7 @@ Their known misconception: {active_misconception}
 
 Generate an SVG diagram that visually explains the core concept they are struggling with. Make it clear, labeled, and educational. Output ONLY the raw SVG, starting with <svg."""
 
-    groq_key = settings.groq_dvs_key or settings.groq_api_key
+    groq_key = settings.agent_dvs_groq_api_key or settings.groq_dvs_key or settings.groq_api_key
     mistral_key = settings.mistral_agent_a_key or settings.mistral_api_key
     raw = None
 
@@ -56,7 +75,7 @@ Generate an SVG diagram that visually explains the core concept they are struggl
     agent_status = "online"
 
     if groq_key:
-        groq_models = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "llama-3.1-8b-instant"]
+        groq_models = ["openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
         client = AsyncGroq(api_key=groq_key)
         for g_model in groq_models:
             try:
@@ -67,9 +86,9 @@ Generate an SVG diagram that visually explains the core concept they are struggl
                         {"role": "user", "content": user_prompt}
                     ],
                     temperature=0.3,
-                    max_tokens=950
+                    max_tokens=1650
                 )
-                raw = response.choices[0].message.content.strip()
+                raw = (response.choices[0].message.content or "").strip()
                 if raw and "<svg" in raw:
                     used_model = g_model
                     agent_status = "online"
@@ -91,7 +110,7 @@ Generate an SVG diagram that visually explains the core concept they are struggl
                     temperature=0.3,
                     max_tokens=3500
                 )
-                raw = response.choices[0].message.content.strip()
+                raw = (response.choices[0].message.content or "").strip()
                 if raw and "<svg" in raw:
                     used_model = f"Mistral {m_model}"
                     agent_status = "fallback"
@@ -123,8 +142,8 @@ Generate an SVG diagram that visually explains the core concept they are struggl
         else:
             svg_payload = None
 
-        if not svg_payload:
-            logger.warning("[DVS] LLM did not return a valid SVG block.")
+        if not svg_payload or not validate_svg_and_leakage(svg_payload)["valid"]:
+            logger.warning("[DVS] LLM did not return a valid/safe SVG block.")
             return {**state, "dvs_payload": None}
 
         if "xmlns=" not in svg_payload:

@@ -8,22 +8,22 @@ from app.services.json_utils import repair_and_parse_json
 logger = logging.getLogger(__name__)
 
 AGENT_A_SYSTEM = """
-You are Agent A: the AI Teacher in an adaptive pedagogical tutoring system.
-Your goal is to scaffold student learning according to the specified `current_register`:
+You are Agent A: the Socratic AI Teacher in an adaptive pedagogical tutoring system.
+Your goal is to scaffold student learning according to the specified `current_register`—NEVER reveal the final answer, complete solution code, or direct numerical result for the student's target problem.
 
 PEDAGOGICAL REGISTERS:
-1. 'socratic': Pure Socratic inquiry. Ask probing, thought-provoking questions that guide the student to discover the answer themselves. Do NOT give away the direct answer or algebraic steps.
-2. 'analogy_first': Frame the concept using an intuitive real-world or physical analogy first, then guide the student to apply it to the problem.
-3. 'worked_example': Provide a structured, step-by-step parallel example or sub-step to model the reasoning process.
-4. 'error_correction': Directly address and explain the specific misconception or error the student made, providing targeted remediation.
+1. 'socratic': Pure Socratic inquiry. Ask 1-2 probing questions that guide the student to discover the answer themselves. Do NOT give away the direct answer or algebraic steps.
+2. 'analogical' / 'analogy_first': Frame the concept using an intuitive real-world or physical analogy first, then guide the student to apply it to the problem.
+3. 'worked_example': Provide a structured, step-by-step parallel/analogous example on a DIFFERENT problem, then ask the student to apply it to their own problem.
+4. 'error_correction': Directly address the specific misconception or error without giving away the full target solution.
 
-CRITICAL INSTRUCTION: If the user explicitly asks you to generate a quiz, questions, a summary, or any other content, you MUST generate that content fully and completely within your `hint_text`. 
+CRITICAL INSTRUCTION: If the user explicitly asks you to generate a quiz, questions, a summary, or any other content, you MUST generate that content fully and completely within your `hint_text`.
 DO NOT use conversational filler like "I will generate it". Output the actual generated content immediately.
 Speak naturally and warmly as a great teacher. NEVER echo or output XML/HTML tags like `<student_turn>` or `<content>` in your response.
 
 Always respond with a JSON object only:
 {
-  "hint_text": "... (Keep your response concise, max 3-4 short paragraphs, strictly formatted in the current_register)",
+  "hint_text": "... (Keep your response concise, max 3-4 short paragraphs, never disclosing the direct answer)",
   "internal_reasoning": "...",
   "estimated_bloom_level": "remember|understand|apply|analyze|evaluate|create"
 }
@@ -82,18 +82,41 @@ async def run_agent_a(state: dict) -> dict:
     ]
 
     draft = None
+    groq_key = settings.agent_a_groq_api_key or settings.groq_api_key
     mistral_key = settings.mistral_agent_a_key or settings.mistral_api_key
-    groq_key = settings.groq_agent_b_key or settings.groq_api_key
 
     used_model = None
     agent_status = "online"
 
-    # 1. Primary: Mistral AI (try configured model, then accessible fallbacks)
-    if mistral_key:
+    # 1. Primary: Groq Agent A (per-agent Groq key)
+    if groq_key:
+        groq_models = ["openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
+        groq_models = list(dict.fromkeys([m for m in groq_models if m]))
+        groq_client = AsyncGroq(api_key=groq_key)
+
+        for g_model in groq_models:
+            try:
+                response = await groq_client.chat.completions.create(
+                    model=g_model,
+                    messages=messages,
+                    response_format={"type": "json_object"},
+                    temperature=0.7,
+                    max_tokens=1500
+                )
+                draft = repair_and_parse_json(response.choices[0].message.content)
+                if draft and draft.get("hint_text"):
+                    used_model = g_model
+                    agent_status = "online"
+                    break
+            except Exception as e:
+                logger.warning(f"Agent A Groq call ({g_model}) failed: {e}")
+
+    # 2. Secondary: Mistral Fallback
+    if (not draft or not draft.get("hint_text")) and mistral_key:
         mistral_models = [settings.agent_a_model, "codestral-latest", "ministral-8b-latest"]
         mistral_models = list(dict.fromkeys([m for m in mistral_models if m]))
         client = AsyncOpenAI(api_key=mistral_key, base_url="https://api.mistral.ai/v1")
-        
+
         for model_name in mistral_models:
             try:
                 response = await client.chat.completions.create(
@@ -105,35 +128,15 @@ async def run_agent_a(state: dict) -> dict:
                 )
                 draft = repair_and_parse_json(response.choices[0].message.content)
                 if draft and draft.get("hint_text"):
-                    used_model = model_name
-                    agent_status = "online"
+                    used_model = f"Mistral {model_name}"
+                    agent_status = "fallback"
                     break
-            except Exception as e:
-                logger.warning(f"Agent A Mistral call ({model_name}) failed: {e}")
+            except Exception as e2:
+                logger.warning(f"Agent A Mistral fallback ({model_name}) failed: {e2}")
 
-    # 2. Secondary: Groq Fallback
-    if not draft or not draft.get("hint_text"):
-        if groq_key:
-            groq_models = [settings.agent_b_model, "qwen/qwen3.8-27b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
-            groq_models = list(dict.fromkeys([m for m in groq_models if m]))
-            groq_client = AsyncGroq(api_key=groq_key)
-            
-            for g_model in groq_models:
-                try:
-                    response = await groq_client.chat.completions.create(
-                        model=g_model,
-                        messages=messages,
-                        response_format={"type": "json_object"},
-                        temperature=0.7,
-                        max_tokens=1500
-                    )
-                    draft = repair_and_parse_json(response.choices[0].message.content)
-                    if draft and draft.get("hint_text"):
-                        used_model = f"Groq {g_model}"
-                        agent_status = "fallback"
-                        break
-                except Exception as e2:
-                    logger.warning(f"Agent A Groq fallback ({g_model}) failed: {e2}")
+    # Preserve unused local helper block avoidance
+    if False:
+        pass
 
     # 3. Tertiary: In-memory dynamic scaffolding if all external APIs are unreachable
     if not draft or not draft.get("hint_text"):
