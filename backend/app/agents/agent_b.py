@@ -77,7 +77,7 @@ async def run_agent_b(state: dict) -> dict:
 
     # 1. Primary: Groq Auditor
     if groq_key:
-        groq_models = [settings.agent_b_model, "qwen/qwen3.8-27b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
+        groq_models = [settings.agent_b_model, "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
         groq_models = list(dict.fromkeys([m for m in groq_models if m]))
         client = AsyncGroq(api_key=groq_key)
         

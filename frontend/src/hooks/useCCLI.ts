@@ -1,4 +1,4 @@
-import { useRef, useCallback } from 'react';
+import { useRef, useState, useCallback } from 'react';
 
 /**
  * useCCLI — Chronometric Cognitive Load Index hook
@@ -17,7 +17,7 @@ export function useCCLI(): {
   const backspaceCountRef = useRef(0);
   const totalKeyCountRef = useRef(0);
   const pauseCountRef = useRef(0);
-  const clsRef = useRef(0);
+  const [cls, setCls] = useState(0);
 
   const PAUSE_THRESHOLD_MS = 2000; // >2s gap = typing pause
   const INACTIVITY_CAP_MS = 15000; // >15s gap = tab switch / AFK inactivity
@@ -72,8 +72,8 @@ export function useCCLI(): {
     // --- Pause penalty: each pause adds load ---
     const pausePenalty = Math.min(1.0, pauses * 0.2);
 
-    const cls = parseFloat(((ikiPenalty + backspacePenalty + pausePenalty) / 3).toFixed(3));
-    clsRef.current = cls;
+    const nextCls = parseFloat(((ikiPenalty + backspacePenalty + pausePenalty) / 3).toFixed(3));
+    setCls(nextCls);
   }, []);
 
   const resetCLS = useCallback(() => {
@@ -82,11 +82,11 @@ export function useCCLI(): {
     backspaceCountRef.current = 0;
     totalKeyCountRef.current = 0;
     pauseCountRef.current = 0;
-    clsRef.current = 0;
+    setCls(0);
   }, []);
 
   return {
-    cls: clsRef.current,
+    cls,
     resetCLS,
     onKeyDown,
   };

@@ -1,12 +1,16 @@
 """
 Agent P: Peer Epistemic Conflict Generator
 Blueprint: Build epistemic conflict generator based on misconception seeds.
-LLM: Mistral Large (deviation: blueprint recommended Gemini, user approved Mistral for agents)
+Primary: Groq (dedicated Agent P key); Secondary: Mistral fallback.
 """
 import json
+import logging
 from groq import AsyncGroq
+from openai import AsyncOpenAI
 from app.config import settings
 from app.services.json_utils import repair_and_parse_json
+
+logger = logging.getLogger(__name__)
 
 AGENT_P_SYSTEM = """
 You are Agent P: the Peer Epistemic Conflict Agent. Your role is to create a productive intellectual challenge for the student by surfacing the tension between what they currently believe and the correct concept.
@@ -26,6 +30,7 @@ Always respond with a JSON object only:
 }
 """
 
+
 async def run_agent_p(state: dict) -> dict:
     """
     Generates a Socratic counter-question to challenge the student's active misconception.
@@ -38,11 +43,11 @@ async def run_agent_p(state: dict) -> dict:
         pass
 
     active_misconception = state.get("active_misconception") or "general conceptual misunderstanding"
-    
+
     payload = {
         "student_message": state["student_message"],
         "active_misconception": active_misconception,
-        "dialogue_history": state.get("dialogue_history", [])[-6:],  # last 6 turns for context
+        "dialogue_history": state.get("dialogue_history", [])[-6:],
         "current_register": state.get("current_register", "socratic"),
         "bloom_stall_count": state.get("bloom_stall_count", 0),
         "learner_model": state.get("learner_model", {})
@@ -60,12 +65,32 @@ async def run_agent_p(state: dict) -> dict:
     used_model = None
     agent_status = "online"
 
-    # 1. Primary: Mistral
-    if mistral_key:
-        mistral_models = [settings.agent_p_model, "codestral-latest", "ministral-8b-latest"]
-        mistral_models = list(dict.fromkeys([m for m in mistral_models if m]))
+    # 1. Primary: Groq (dedicated Agent P key)
+    if groq_key:
+        groq_models = [settings.agent_p_model, "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
+        groq_models = list(dict.fromkeys([m for m in groq_models if m]))
+        groq_client = AsyncGroq(api_key=groq_key)
+        for g_model in groq_models:
+            try:
+                response = await groq_client.chat.completions.create(
+                    model=g_model,
+                    messages=messages,
+                    response_format={"type": "json_object"},
+                    temperature=0.6,
+                    max_tokens=2000
+                )
+                result = repair_and_parse_json(response.choices[0].message.content)
+                if result and result.get("hint_text"):
+                    used_model = g_model
+                    agent_status = "online"
+                    break
+            except Exception as e:
+                logger.warning(f"Agent P Groq call ({g_model}) failed: {e}")
+
+    # 2. Secondary: Mistral Fallback
+    if (not result or not result.get("hint_text")) and mistral_key:
+        mistral_models = ["codestral-latest", "ministral-8b-latest"]
         client = AsyncOpenAI(api_key=mistral_key, base_url="https://api.mistral.ai/v1")
-        
         for m_model in mistral_models:
             try:
                 response = await client.chat.completions.create(
@@ -77,35 +102,11 @@ async def run_agent_p(state: dict) -> dict:
                 )
                 result = repair_and_parse_json(response.choices[0].message.content)
                 if result and result.get("hint_text"):
-                    used_model = m_model
-                    agent_status = "online"
+                    used_model = f"Mistral {m_model}"
+                    agent_status = "fallback"
                     break
             except Exception:
                 pass
-
-    # 2. Secondary: Groq Fallback
-    if not result or not result.get("hint_text"):
-        if groq_key:
-            from groq import AsyncGroq
-            groq_models = [settings.agent_b_model, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
-            groq_models = list(dict.fromkeys([m for m in groq_models if m]))
-            groq_client = AsyncGroq(api_key=groq_key)
-            for g_model in groq_models:
-                try:
-                    response = await groq_client.chat.completions.create(
-                        model=g_model,
-                        messages=messages,
-                        response_format={"type": "json_object"},
-                        temperature=0.6,
-                        max_tokens=2000
-                    )
-                    result = repair_and_parse_json(response.choices[0].message.content)
-                    if result and result.get("hint_text"):
-                        used_model = f"Groq {g_model}"
-                        agent_status = "fallback"
-                        break
-                except Exception:
-                    pass
 
     if not result or not result.get("hint_text"):
         used_model = "Rule-based Peer Prompt"
@@ -122,8 +123,7 @@ async def run_agent_p(state: dict) -> dict:
         record_agent_execution("agent_p", agent_status, used_model or settings.agent_p_model)
     except Exception:
         pass
-    
-    # Log to Neon
+
     from app.db.neon_client import log_event
     await log_event(
         session_id=state.get("session_id", ""),
@@ -132,14 +132,13 @@ async def run_agent_p(state: dict) -> dict:
         text=f"Agent P: Formulated Misconception-Targeted Epistemic Conflict (MTECG) to address '{active_misconception[:50]}'.",
         status="agent"
     )
-    
-    # Store in agent_a_draft format so Agent B can evaluate it uniformly
+
     peer_draft = {
         "hint_text": result.get("hint_text", ""),
         "internal_reasoning": result.get("internal_reasoning", ""),
-        "estimated_bloom_level": "analyze",  # Peer challenges are inherently analytical
+        "estimated_bloom_level": "analyze",
         "peer_challenge": True,
         "targeted_misconception": result.get("targeted_misconception", active_misconception)
     }
-    
+
     return {**state, "agent_a_draft": peer_draft, "peer_challenge": True}

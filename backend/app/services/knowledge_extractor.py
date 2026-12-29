@@ -1,5 +1,6 @@
 import json
 import logging
+from groq import AsyncGroq
 # pyrefly: ignore [missing-import]
 from openai import AsyncOpenAI
 from app.config import settings
@@ -46,7 +47,23 @@ async def extract_knowledge(raw_text: str) -> dict:
     ]
 
     try:
-        model_to_use = settings.agent_a_model or "codestral-latest"
+        groq_key = settings.groq_api_key or settings.agent_a_groq_api_key
+        if groq_key:
+            g_client = AsyncGroq(api_key=groq_key)
+            for g_model in ("openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b"):
+                try:
+                    response = await g_client.chat.completions.create(
+                        model=g_model,
+                        messages=messages,
+                        response_format={"type": "json_object"},
+                        temperature=0.2,
+                        max_tokens=2000,
+                    )
+                    return repair_and_parse_json(response.choices[0].message.content)
+                except Exception:
+                    continue
+
+        model_to_use = "codestral-latest"
         response = await client.chat.completions.create(
             model=model_to_use,
             messages=messages,

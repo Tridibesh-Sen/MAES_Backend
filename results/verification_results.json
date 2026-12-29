@@ -241,7 +241,7 @@
   "artifact_manifest": [
     {
       "filename": "benchmark_results.json",
-      "size_bytes": 14840,
+      "size_bytes": 14839,
       "top_level_keys": [
         "metadata",
         "personas",
