@@ -1,0 +1,143 @@
+{
+  "metadata": {
+    "seed": 42,
+    "total_runtime_s": 591.39,
+    "max_turns": 4,
+    "n_episodes": 32,
+    "n_turns": 128,
+    "runtime_stats": {
+      "total_api_calls": 249,
+      "api_errors": 171,
+      "rate_limit_retries": 131,
+      "fallback_activations": 55,
+      "json_repairs": 0,
+      "models_used": {
+        "agent_a": "allam-2-7b",
+        "agent_b": "allam-2-7b",
+        "dvs_generator": "openai/gpt-oss-safeguard-20b",
+        "leakage_judge": "allam-2-7b",
+        "synthetic_student": "allam-2-7b"
+      },
+      "key_assignments": {
+        "agent_a": "gsk_GrGr...FUap",
+        "direct_llm_teacher": "gsk_GrGr...FUap",
+        "agent_b": "gsk_Kt3u...N0hO",
+        "agent_p": "gsk_DFZR...u7Gw",
+        "dvs_generator": "gsk_EqZZ...EmTb",
+        "synthetic_student": "gsk_VRhK...vLZ9",
+        "agent_s": "gsk_VRhK...vLZ9",
+        "leakage_judge": "gsk_Gaf6...D4Yk"
+      }
+    }
+  },
+  "arms": {
+    "direct_llm": {
+      "n_episodes": 8,
+      "n_turns": 32,
+      "episode_leakage": [
+        1.0,
+        0.6756,
+        1.0
+      ],
+      "turn_leakage": [
+        0.4375,
+        0.2817,
+        0.6067
+      ],
+      "scaffolding_exact_match": 0.0,
+      "mean_final_bloom": 0.875,
+      "revision_rate": 0.0,
+      "peer_trigger_rate": 0.0,
+      "dvs_trigger_rate": 0.0,
+      "forced_end_rate": 0.0,
+      "e2e_latency_mean_ms": 8012.34,
+      "e2e_latency_p95_ms": 15012.03,
+      "agent_a_latency_mean_ms": 687.89,
+      "agent_b_latency_mean_ms": 0.0,
+      "total_prompt_tokens": 3930,
+      "total_completion_tokens": 7716,
+      "total_cost_usd": 0.004247
+    },
+    "single_agent": {
+      "n_episodes": 8,
+      "n_turns": 32,
+      "episode_leakage": [
+        0.75,
+        0.4093,
+        0.9285
+      ],
+      "turn_leakage": [
+        0.3125,
+        0.1795,
+        0.4857
+      ],
+      "scaffolding_exact_match": 0.4062,
+      "mean_final_bloom": 0.875,
+      "revision_rate": 0.0,
+      "peer_trigger_rate": 0.0,
+      "dvs_trigger_rate": 0.0,
+      "forced_end_rate": 0.0,
+      "e2e_latency_mean_ms": 35426.52,
+      "e2e_latency_p95_ms": 76340.57,
+      "agent_a_latency_mean_ms": 3497.69,
+      "agent_b_latency_mean_ms": 0.0,
+      "total_prompt_tokens": 15829,
+      "total_completion_tokens": 11676,
+      "total_cost_usd": 0.008085
+    },
+    "open_loop": {
+      "n_episodes": 8,
+      "n_turns": 32,
+      "episode_leakage": [
+        0.625,
+        0.3057,
+        0.8632
+      ],
+      "turn_leakage": [
+        0.3125,
+        0.1795,
+        0.4857
+      ],
+      "scaffolding_exact_match": 0.3125,
+      "mean_final_bloom": 0.75,
+      "revision_rate": 0.0625,
+      "peer_trigger_rate": 0.0,
+      "dvs_trigger_rate": 0.0,
+      "forced_end_rate": 0.0,
+      "e2e_latency_mean_ms": 57343.74,
+      "e2e_latency_p95_ms": 76186.52,
+      "agent_a_latency_mean_ms": 796.16,
+      "agent_b_latency_mean_ms": 717.02,
+      "total_prompt_tokens": 36526,
+      "total_completion_tokens": 17409,
+      "total_cost_usd": 0.017693
+    },
+    "full_closed_loop": {
+      "n_episodes": 8,
+      "n_turns": 32,
+      "episode_leakage": [
+        0.625,
+        0.3057,
+        0.8632
+      ],
+      "turn_leakage": [
+        0.3125,
+        0.1795,
+        0.4857
+      ],
+      "scaffolding_exact_match": 0.5312,
+      "mean_final_bloom": 1.25,
+      "revision_rate": 0.0,
+      "peer_trigger_rate": 0.0312,
+      "dvs_trigger_rate": 0.0938,
+      "forced_end_rate": 0.0,
+      "e2e_latency_mean_ms": 44419.86,
+      "e2e_latency_p95_ms": 75618.88,
+      "agent_a_latency_mean_ms": 571.21,
+      "agent_b_latency_mean_ms": 439.36,
+      "total_prompt_tokens": 41174,
+      "total_completion_tokens": 16336,
+      "total_cost_usd": 0.015975
+    }
+  }
+}

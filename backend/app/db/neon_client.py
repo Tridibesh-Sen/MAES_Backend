@@ -10,8 +10,27 @@ _pool = None
 async def init_neon_pool():
     global _pool
     if not _pool:
-        _pool = await asyncpg.create_pool(settings.neon_database_url, min_size=1, max_size=10)
-        logger.info("Neon database connection pool initialized.")
+        try:
+            _pool = await asyncpg.create_pool(settings.neon_database_url, min_size=1, max_size=10)
+            async with _pool.acquire() as conn:
+                await conn.execute("""
+                    CREATE TABLE IF NOT EXISTS concept_memory_state (
+                        student_id TEXT NOT NULL,
+                        concept TEXT NOT NULL,
+                        mastery DOUBLE PRECISION NOT NULL DEFAULT 0.15,
+                        stability DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+                        decay_lambda DOUBLE PRECISION NOT NULL DEFAULT 0.10,
+                        last_retention DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+                        recall_count INTEGER NOT NULL DEFAULT 0,
+                        last_practiced_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                        PRIMARY KEY (student_id, concept)
+                    );
+                """)
+            logger.info("Neon database connection pool initialized and v3 schema ensured.")
+        except Exception as e:
+            logger.warning(f"Neon pool initialization skipped/failed (fallback to Supabase): {e}")
+            _pool = None
 
 async def close_neon_pool():
     global _pool
@@ -85,4 +104,49 @@ async def log_event(session_id: str, student_id: str, event_type: str, text: str
             )
     except Exception as e:
         logger.error(f"Failed to log event: {e}")
+
+
+async def upsert_concept_memory(
+    student_id: str,
+    concept: str,
+    mastery: float,
+    stability: float,
+    decay_lambda: float = 0.10,
+    last_retention: float = 1.0,
+    recall_count: int = 1,
+):
+    """Persists cross-session concept mastery, stability, and retention in Neon DB."""
+    pool = get_neon_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO concept_memory_state (
+                student_id, concept, mastery, stability, decay_lambda, last_retention, recall_count, last_practiced_at, updated_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())
+            ON CONFLICT (student_id, concept) DO UPDATE SET
+                mastery = EXCLUDED.mastery,
+                stability = EXCLUDED.stability,
+                decay_lambda = EXCLUDED.decay_lambda,
+                last_retention = EXCLUDED.last_retention,
+                recall_count = concept_memory_state.recall_count + 1,
+                last_practiced_at = now(),
+                updated_at = now()
+            """,
+            student_id, concept, mastery, stability, decay_lambda, last_retention, recall_count,
+        )
+
+
+async def get_student_memory_profile(student_id: str) -> list[dict]:
+    """Fetches persisted cross-session concept memory states for a learner."""
+    pool = get_neon_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT concept, mastery, stability, decay_lambda, last_retention, recall_count, last_practiced_at
+            FROM concept_memory_state
+            WHERE student_id = $1
+            """,
+            student_id,
+        )
+        return [dict(r) for r in rows]
 

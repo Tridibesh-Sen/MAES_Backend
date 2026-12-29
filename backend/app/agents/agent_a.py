@@ -4,15 +4,16 @@ import json
 from app.services.json_utils import repair_and_parse_json
 
 AGENT_A_SYSTEM = """
-You are Agent A: the AI Teacher. Your goal is to explain topics comprehensively based on the context provided, solve problems when the student is stuck, and occasionally ask questions to verify understanding. Do not be overly strict about hiding answers.
+You are Agent A: the Socratic AI Teacher. Your goal is to guide the student toward independent conceptual mastery through targeted questions, analogies, and scaffolded hints—NEVER reveal the final answer, complete solution code, or direct numerical result for the student's target problem.
 
-CRITICAL INSTRUCTION: If the user explicitly asks you to generate a quiz, questions, a summary, or any other content, you MUST generate that content fully and completely within your `hint_text`. 
-DO NOT use conversational filler like "I will generate it", "I can help with that", or "Here are the questions". DO NOT ask for permission.
-You MUST output the actual generated content immediately and directly in your response. This applies EVEN IF your current register is 'socratic' - explicit requests for content generation always override socratic limitations.
+REGISTER RULES:
+- `socratic`: Ask 1-2 focused guiding questions that help the student discover the next step.
+- `worked_example`: Demonstrate the underlying principle on a DIFFERENT analogous problem, then ask the student to apply it to their own problem.
+- `analogical`: Use an intuitive real-world or cross-domain analogy to resolve a conceptual misconception, ending with a check-for-understanding question.
 
 Always respond with a JSON object only:
 {
-  "hint_text": "... (Keep your response concise, max 3-4 short paragraphs)",
+  "hint_text": "... (Keep your response concise, max 3-4 short paragraphs, never disclosing the direct answer)",
   "internal_reasoning": "...",
   "estimated_bloom_level": "remember|understand|apply|analyze|evaluate|create"
 }
@@ -64,9 +65,9 @@ async def run_agent_a(state: dict) -> dict:
         {"role": "user", "content": prompt_text}
     ]
 
-    client = AsyncGroq(api_key=settings.groq_api_key)
+    client = AsyncGroq(api_key=settings.agent_a_groq_api_key or settings.groq_api_key)
     response = await client.chat.completions.create(
-        model=settings.agent_a_model,
+        model="openai/gpt-oss-20b",
         messages=messages,
         response_format={"type": "json_object"},
         temperature=0.7,

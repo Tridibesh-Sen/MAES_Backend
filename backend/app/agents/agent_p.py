@@ -4,7 +4,7 @@ Blueprint: Build epistemic conflict generator based on misconception seeds.
 LLM: Mistral Large (deviation: blueprint recommended Gemini, user approved Mistral for agents)
 """
 import json
-from openai import AsyncOpenAI
+from groq import AsyncGroq
 from app.config import settings
 from app.services.json_utils import repair_and_parse_json
 
@@ -47,9 +47,9 @@ async def run_agent_p(state: dict) -> dict:
         {"role": "user", "content": f"Generate a peer epistemic challenge for this state:\n{json.dumps(payload, indent=2)}"}
     ]
 
-    client = AsyncOpenAI(api_key=settings.mistral_api_key, base_url="https://api.mistral.ai/v1")
+    client = AsyncGroq(api_key=settings.agent_p_groq_api_key or settings.groq_api_key)
     response = await client.chat.completions.create(
-        model=settings.agent_p_model,
+        model="openai/gpt-oss-20b",
         messages=messages,
         response_format={"type": "json_object"},
         temperature=0.6,

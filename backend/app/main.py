@@ -2,7 +2,7 @@ import sys
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routes import session, turn, notebooks, sources, studio, audit, simulate
+from app.routes import session, turn, notebooks, sources, studio, audit, simulate, study
 from app.middleware.rate_limiter import RateLimitingMiddleware
 from app.db.neon_client import init_neon_pool, close_neon_pool
 
@@ -31,6 +31,7 @@ app.include_router(sources.router, tags=["Sources"])
 app.include_router(studio.router, tags=["Studio"])
 app.include_router(audit.router, tags=["Audit"])
 app.include_router(simulate.router, tags=["Simulation"])
+app.include_router(study.router, tags=["Research Study"])
 
 @app.get("/")
 def health_check():

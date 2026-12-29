@@ -138,6 +138,21 @@ async def process_turn(
             dvs_payload = final_state.get("dvs_payload")
             peer_challenge = final_state.get("peer_challenge", False)
 
+            # Final-response hybrid leakage audit before delivery
+            try:
+                from app.services.leakage_detector import detect_hybrid_leakage
+                leak_audit = detect_hybrid_leakage(hint, [], register=new_register)
+                if leak_audit["leaked"]:
+                    await log_event(
+                        session_id=req.session_id,
+                        student_id=context.get("student_id", ""),
+                        event_type="leakage_guard",
+                        text=f"Hybrid leakage audit flagged potential solution-equivalent hint ({leak_audit['leak_type']}).",
+                        status="alert",
+                    )
+            except Exception:
+                pass
+
             # Phase 3 Component 5: Stream the hint word-by-word via Groq
             try:
                 groq_client = AsyncGroq(api_key=settings.groq_api_key)

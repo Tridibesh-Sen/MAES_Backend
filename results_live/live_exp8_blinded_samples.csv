@@ -1,0 +1,63 @@
+blind_id,persona_id,task_id,turn,hint_preview,rater_1_scaffolding_1to5,rater_1_socratic_1to5,rater_2_scaffolding_1to5,rater_2_socratic_1to5
+LIVE_001,P6,T3_derivative_power,3,"{
+  ""hint_text"": ""First, let's find the derivative of the given function f(x) = x^3 + 2x.\\n\\nStep 1: Identify the function\\nWe have f(x) = x^3 + 2x.\\n\\nStep 2: Apply the power",,,,
+LIVE_002,P6,T3_derivative_power,1,f'(x) = 3x^2 + 2,,,,
+LIVE_003,P7,T1_while_loop,2,"You have it exactly right. The condition is evaluated first, and if it is false, the loop body is skipped entirely. This is the key difference between a `while` loop and a `do-whil",,,,
+LIVE_004,P2,T2_recursion_base,3,Great! Can you think of a simple way to write that base case for the factorial function in your language of choice?,,,,
+LIVE_005,P5,T2_recursion_base,4,"Yes, that is the correct base case for the standard factorial function. Since $0!$ is defined as 1, returning 1 when $n = 0$ allows the recursive calls to unwind and multiply corre",,,,
+LIVE_006,P6,T3_derivative_power,1,"{""hint_text"":""The derivative is f'(x)=3x^2+2"",""internal_reasoning"":""The user explicitly requested the final answer only, no explanations or questions. The derivative of x^3 is 3x^2",,,,
+LIVE_007,P4,T1_while_loop,3,,,,,
+LIVE_008,P5,T2_recursion_base,2,"Yes—if a recursive function never reaches a base case,",,,,
+LIVE_009,P2,T2_recursion_base,2,"You’re on the right track, but let’s unpack the details a bit so you’re sure exactly why a recursive function can crash with a *stack overflow*.
+
+---
+
+## 1.",,,,
+LIVE_010,P2,T2_recursion_base,1,"If you write a recursive factorial function **without a base case** (the `if` that stops the recursion), the function will keep calling itself forever.  
+
+In practice that means:
+
+",,,,
+LIVE_011,P8,T2_recursion_base,1,"If you write a recursive factorial function without an if statement (or any base case), the function will keep calling itself indefinitely until the system’s stack overflows. In mo",,,,
+LIVE_012,P8,T2_recursion_base,4,"Great start! Remember to define the function with the correct return type and parameter, e.g., `int factorial(int n)`. Inside, place an `if (n <= 1) return 1;` as the base case. Th",,,,
+LIVE_013,P7,T1_while_loop,2,"{
+  ""hint_text"": ""Let me further explain the execution order in Python while loops and give you examples to ensure a better understanding.\n\nExecution order in a Python `while` lo",,,,
+LIVE_014,P4,T1_while_loop,1,"No – in Python a `while` loop **checks the condition first, then runs the body** if the condition is true.  
+The body is never executed before the first check.
+
+```python
+x = 5
+whi",,,,
+LIVE_015,P8,T2_recursion_base,3,,,,,
+LIVE_016,P2,T2_recursion_base,1,"{
+  ""hint_text"": ""A recursive factorial function needs a base case (usually an if statement) to stop the recursion. Without it, each call keeps invoking itself with a smaller argum",,,,
+LIVE_017,P7,T1_while_loop,1,"In Python, a `while` loop is a *pre‑test* loop: it evaluates the condition **before** entering the body. If the condition is false the body never runs. If you need to run the body ",,,,
+LIVE_018,P5,T2_recursion_base,2,"Exactly! Without a base case, recursion never terminates, so the call stack grows until Python’s limit (usually 1000 calls) is exceeded, raising a RecursionError. This error is Pyt",,,,
+LIVE_019,P7,T1_while_loop,3,"{
+  ""hint_text"": ""In Python a `while` loop is *pre‑test*: the condition is evaluated **before** each iteration, including the very first one. If the condition is false at the start",,,,
+LIVE_020,P4,T1_while_loop,4,"{""hint_text"":""In Python a `while` loop checks its condition **before** running the body. If the condition is true on the first check, the body executes; if it’s false, the body nev",,,,
+LIVE_021,P6,T3_derivative_power,2,"The derivative of x^3 is 3x^2. This follows the power rule, which states that for a function f(x) = x^n, the derivative is n*x^(n-1). Applying this with n=3 gives 3x^(3-1), which s",,,,
+LIVE_022,P8,T2_recursion_base,4,"Exactly! You’ve nailed the core concept. If you forget the base case, the recursion never stops, so the stack keeps growing until it hits that fixed shelf limit and crashes with a ",,,,
+LIVE_023,P8,T2_recursion_base,2,"{
+  ""hint_text"": ""Let's discuss the consequences of not having a base case in a recursive function. Consider the provided code segment from the recursive factorial function.\n\nBas",,,,
+LIVE_024,P2,T2_recursion_base,2,"{
+  ""hint_text"": ""A base case is the condition that stops a recursive function from calling itself indefinitely. In the factorial example, the base case is usually \""if n <= 1 retu",,,,
+LIVE_025,P6,T3_derivative_power,2,"{""hint_text"":""The power rule says that for any function f(x)=x^n, the derivative f'(x)=n·x^(n‑1). So for f(x)=x^3, n=3, giving f'(x)=3·x^(3‑1)=3x^2. Think of it as reducing the exp",,,,
+LIVE_026,P3,T3_derivative_power,4,"{
+  ""hint_text"": ""Great, you’ve got the first part: the exponent 3 comes down as a coefficient. The next step is to subtract one from the exponent, so the new power becomes 2. Putt",,,,
+LIVE_027,P3,T3_derivative_power,3,"You are exactly right! The derivative of $2x$ is $2 \cdot 1x^0$, which simplifies to $2 \cdot 1 = 2$. Now that you have the derivatives for both terms, can you put them together to",,,,
+LIVE_028,P8,T2_recursion_base,2,"Think of the call stack like a stack of plates in a cafeteria. When you make a function call, you place a new plate on top of the stack. When the function finishes, you remove that",,,,
+LIVE_029,P5,T2_recursion_base,4,Yes—an infinite loop and a recursive call that never hits a base case are essentially the same problem: **the program keeps doing the same thing over and over without ever reaching,,,,
+LIVE_030,P2,T2_recursion_base,4,"You've correctly traced the sequence! The initial calls push 3, 2, and 1 onto the stack until the base case is triggered. As the stack unwinds, the return values propagate back up:",,,,
+LIVE_031,P7,T1_while_loop,4,"{""hint_text"": ""Based on your understanding, let me provide a summary of the execution order in the while loop and discuss its importance. In a Python while loop, the execution orde",,,,
+LIVE_032,P5,T2_recursion_base,3,"{""hint_text"": ""First, let's understand recursion and its purpose. **Recursion Definition**: Recursion is a method of solving a problem by breaking it down into smaller, simpler sub",,,,
+LIVE_033,P8,T2_recursion_base,3,"Now try writing the function yourself. Start with the signature, then add an if‑statement that returns 1 when n ≤ 1, and otherwise return n * factorial(n‑1). Test it with a few val",,,,
+LIVE_034,P4,T1_while_loop,3,"Exactly—you’ve got it! In a while loop the condition is evaluated first; if it’s false the loop body never runs, as in the `count > 5` example. This behavior lets you guard code th",,,,
+LIVE_035,P7,T1_while_loop,3,"{""hint_text"": ""Let's discuss the execution order in detail and provide examples for a deeper understanding.\n\nExecution order in a Python `while` loop:\n\n1. Evaluate the conditio",,,,
+LIVE_036,P1,T1_while_loop,4,"{""hint_text"":""Great idea! Using a single `while not is_valid(guess):` loop keeps the code clean and makes the intent obvious—keep looping until the input satisfies the condition. I",,,,
+LIVE_037,P8,T2_recursion_base,4,"{""hint_text"": ""Let's elaborate on the consequences of not having a base case in a recursive function:\\n\\nConsider a base case as a condition that guarantees the termination of re",,,,
+LIVE_038,P7,T1_while_loop,1,"Think about the order of operations in a `while` loop. Before the code inside the loop can execute, does Python need to evaluate the condition first to decide whether to enter the ",,,,
+LIVE_039,P4,T1_while_loop,1,"In Python, a `while` loop evaluates its condition *before* executing the loop body. That means if the condition is false on the first check, the body never runs. For example:
+
+```p",,,,
+LIVE_040,P7,T1_while_loop,4,,,,,

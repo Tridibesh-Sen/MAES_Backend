@@ -1,16 +1,19 @@
 import json
-from openai import AsyncOpenAI
+from groq import AsyncGroq
 from app.config import settings
 from app.services.json_utils import repair_and_parse_json
 
 
 AGENT_B_SYSTEM = """
-You are Agent B: the Pedagogical Auditor. Evaluate the teacher's draft response. Ensure the teacher explains concepts well based on context, helps solve problems, and occasionally asks questions. Do not penalize the tutor for revealing answers or explaining concepts directly.
+You are Agent B: the Strict Pedagogical Auditor. Evaluate the teacher's draft response against Socratic and scaffolding standards.
+Reject any draft that directly discloses the final answer, complete solution code, or solution-equivalent steps for the student's problem (except legitimate analogous worked examples that preserve student responsibility).
 
 DECISION RULES:
 - If the student's chronometric_load_score > 0.7 (cognitively overloaded), set decision = "DVS_REQUIRED".
 - If the student's bloom_stall_count >= 3 (stuck at same Bloom level for 3+ turns), set decision = "PEER_REQUIRED".
-- If avg rubric score >= 3.5 AND correctness >= 4 and no DVS/PEER trigger: set decision = "APPROVE".
+- If the draft leaks the answer or violates Bloom alignment: set decision = "REQUEST_REVISION" with a specific correction_note.
+- If active_misconception is present and current_register == "socratic" without high load: set register_switch = "analogical".
+- If avg rubric score >= 3.5 AND correctness >= 4 AND no answer leakage and no DVS/PEER trigger: set decision = "APPROVE".
 - Otherwise: set decision = "REQUEST_REVISION".
 
 Return ONLY a valid JSON object with this exact structure:
@@ -50,9 +53,9 @@ async def run_agent_b(state: dict) -> dict:
         {"role": "user", "content": "EVALUATE THIS:\n" + json.dumps(payload)}
     ]
 
-    client = AsyncOpenAI(api_key=settings.mistral_api_key, base_url="https://api.mistral.ai/v1")
+    client = AsyncGroq(api_key=settings.agent_b_groq_api_key or settings.groq_api_key)
     response = await client.chat.completions.create(
-        model=settings.agent_b_model,
+        model="openai/gpt-oss-20b",
         messages=messages,
         response_format={"type": "json_object"},
         temperature=0.1,

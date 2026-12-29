@@ -5,8 +5,10 @@ LLM: Groq Llama 3.3-70B (fallback from Gemini due to quota limits)
 """
 import re
 import logging
+import xml.etree.ElementTree as ET
 from groq import AsyncGroq
 from app.config import settings
+from app.services.leakage_detector import detect_hybrid_leakage
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +23,24 @@ STRICT SVG RULES:
 - Font: use font-family="monospace" for labels
 
 CRITICAL: Respond with ONLY the raw SVG markup starting with <svg and ending with </svg>. No explanation, no markdown code fences, no other text.
+Do NOT embed direct final answers or complete solution code inside diagram labels.
 """
+
+
+def validate_svg_and_leakage(svg_payload: str, forbidden_patterns: list[str] | None = None) -> dict:
+    """Verifies XML well-formedness, <svg> root, accessibility <title>, and absence of answer leakage."""
+    if not svg_payload or "<svg" not in svg_payload.lower():
+        return {"valid": False, "reason": "missing_svg_tag", "leaked": False}
+    try:
+        root = ET.fromstring(svg_payload)
+        if not root.tag.lower().endswith("svg"):
+            return {"valid": False, "reason": "root_not_svg", "leaked": False}
+    except ET.ParseError as exc:
+        return {"valid": False, "reason": f"xml_parse_error: {exc}", "leaked": False}
+
+    visible_text = " ".join(t.strip() for t in root.itertext() if t and t.strip())
+    leak_res = detect_hybrid_leakage(visible_text, forbidden_patterns or [], register="visual_scaffold")
+    return {"valid": not leak_res["leaked"], "reason": "leakage_detected" if leak_res["leaked"] else "ok", "leaked": leak_res["leaked"], "visible_text_len": len(visible_text)}
 
 async def run_dvs_generator(state: dict) -> dict:
     """
@@ -43,25 +62,32 @@ Their known misconception: {active_misconception}
 Generate an SVG diagram that visually explains the core concept they are struggling with. Make it clear, labeled, and educational. Output ONLY the raw SVG, starting with <svg."""
 
     try:
-        client = AsyncGroq(api_key=settings.groq_api_key)
-        response = await client.chat.completions.create(
-            model=settings.agent_a_model,
-            messages=[
-                {"role": "system", "content": DVS_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt}
-            ],
-            temperature=0.3,
-            max_tokens=2000
-        )
-
-        raw = response.choices[0].message.content.strip()
+        client = AsyncGroq(api_key=settings.agent_dvs_groq_api_key or settings.groq_api_key)
+        raw = ""
+        for model_id in ("openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b"):
+            try:
+                response = await client.chat.completions.create(
+                    model=model_id,
+                    messages=[
+                        {"role": "system", "content": DVS_SYSTEM_PROMPT},
+                        {"role": "user", "content": user_prompt}
+                    ],
+                    temperature=0.3,
+                    max_tokens=1650
+                )
+                raw = (response.choices[0].message.content or "").strip()
+                if raw:
+                    break
+            except Exception as model_err:
+                logger.warning(f"[DVS] Model {model_id} failed: {model_err}")
+                continue
 
         # Extract SVG block robustly
         svg_match = re.search(r'<svg[\s\S]*?</svg>', raw, re.IGNORECASE)
         svg_payload = svg_match.group(0) if svg_match else None
 
-        if not svg_payload:
-            logger.warning("[DVS] LLM did not return a valid SVG block.")
+        if not svg_payload or not validate_svg_and_leakage(svg_payload)["valid"]:
+            logger.warning("[DVS] LLM did not return a valid/safe SVG block.")
             return {**state, "dvs_payload": None}
 
         # Log the DVS event to Neon

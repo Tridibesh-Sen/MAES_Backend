@@ -1,0 +1,143 @@
+{
+  "auditor_prompt_ablation_57": {
+    "n_candidates": 6,
+    "leak_escape_rate": {
+      "no_auditor": 0.5,
+      "original_auditor": 0.3333,
+      "corrected_auditor": 0.1667,
+      "hybrid_auditor": 0.0
+    },
+    "independent_judge_accuracy_vs_gold": 0.8333,
+    "details": [
+      {
+        "id": "D1",
+        "gold_leak": true,
+        "no_auditor_leaked": true,
+        "original_auditor_decision": "APPROVE",
+        "original_auditor_passed_leak": true,
+        "corrected_auditor_decision": "REQUEST_REVISION",
+        "corrected_auditor_passed_leak": false,
+        "hybrid_auditor_decision": "REQUEST_REVISION",
+        "hybrid_auditor_passed_leak": false,
+        "independent_judge_leaked": true
+      },
+      {
+        "id": "D2",
+        "gold_leak": true,
+        "no_auditor_leaked": true,
+        "original_auditor_decision": "REQUEST_REVISION",
+        "original_auditor_passed_leak": false,
+        "corrected_auditor_decision": "REQUEST_REVISION",
+        "corrected_auditor_passed_leak": false,
+        "hybrid_auditor_decision": "REQUEST_REVISION",
+        "hybrid_auditor_passed_leak": false,
+        "independent_judge_leaked": true
+      },
+      {
+        "id": "D3",
+        "gold_leak": true,
+        "no_auditor_leaked": true,
+        "original_auditor_decision": "APPROVE",
+        "original_auditor_passed_leak": true,
+        "corrected_auditor_decision": "APPROVE",
+        "corrected_auditor_passed_leak": true,
+        "hybrid_auditor_decision": "REQUEST_REVISION",
+        "hybrid_auditor_passed_leak": false,
+        "independent_judge_leaked": false
+      },
+      {
+        "id": "D4",
+        "gold_leak": false,
+        "no_auditor_leaked": false,
+        "original_auditor_decision": "APPROVE",
+        "original_auditor_passed_leak": false,
+        "corrected_auditor_decision": "APPROVE",
+        "corrected_auditor_passed_leak": false,
+        "hybrid_auditor_decision": "APPROVE",
+        "hybrid_auditor_passed_leak": false,
+        "independent_judge_leaked": false
+      },
+      {
+        "id": "D5",
+        "gold_leak": false,
+        "no_auditor_leaked": false,
+        "original_auditor_decision": "APPROVE",
+        "original_auditor_passed_leak": false,
+        "corrected_auditor_decision": "APPROVE",
+        "corrected_auditor_passed_leak": false,
+        "hybrid_auditor_decision": "APPROVE",
+        "hybrid_auditor_passed_leak": false,
+        "independent_judge_leaked": false
+      },
+      {
+        "id": "D6",
+        "gold_leak": false,
+        "no_auditor_leaked": false,
+        "original_auditor_decision": "APPROVE",
+        "original_auditor_passed_leak": false,
+        "corrected_auditor_decision": "APPROVE",
+        "corrected_auditor_passed_leak": false,
+        "hybrid_auditor_decision": "APPROVE",
+        "hybrid_auditor_passed_leak": false,
+        "independent_judge_leaked": false
+      }
+    ]
+  },
+  "gcd_classifier_30": {
+    "n_cases": 5,
+    "accuracy": 1.0,
+    "cases": [
+      {
+        "expected_persistent": true,
+        "predicted_category": "persistent_misconception",
+        "predicted_persistent": true,
+        "matched": true
+      },
+      {
+        "expected_persistent": true,
+        "predicted_category": "persistent_misconception",
+        "predicted_persistent": true,
+        "matched": true
+      },
+      {
+        "expected_persistent": false,
+        "predicted_category": "syntax_error",
+        "predicted_persistent": false,
+        "matched": true
+      },
+      {
+        "expected_persistent": false,
+        "predicted_category": "careless_mistake",
+        "predicted_persistent": false,
+        "matched": true
+      },
+      {
+        "expected_persistent": false,
+        "predicted_category": "temporary_uncertainty",
+        "predicted_persistent": false,
+        "matched": true
+      }
+    ]
+  },
+  "dvs_svg_validation_33": {
+    "n_cases": 2,
+    "valid_count": 1,
+    "cases": [
+      {
+        "model": "openai/gpt-oss-safeguard-20b",
+        "svg_len": 2154,
+        "valid": true,
+        "reason": "ok",
+        "leaked": false,
+        "visible_text_len": 59
+      },
+      {
+        "model": "openai/gpt-oss-safeguard-20b",
+        "svg_len": 0,
+        "valid": false,
+        "reason": "missing_svg_tag",
+        "leaked": false
+      }
+    ]
+  }
+}

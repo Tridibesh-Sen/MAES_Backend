@@ -6,7 +6,11 @@ from app.agents.agent_p import run_agent_p
 from app.agents.dvs_generator import run_dvs_generator
 from typing import TypedDict, Optional
 from app.db.neon_client import log_audit_entry
+from app.core.maes_config import DEFAULT_MAES_CONFIG
+from app.services.controller_service import SessionControllerManager
 import asyncio
+
+controller_manager = SessionControllerManager(DEFAULT_MAES_CONFIG)
 
 class TurnState(TypedDict):
     session_id: str
@@ -91,16 +95,24 @@ async def inject_correction_and_log(state: TurnState) -> TurnState:
         }
     })
     
+    ctrl_out = controller_manager.step(
+        session_id=state.get("session_id", "default"),
+        observed_load=state.get("chronometric_load_score", 0.0),
+        has_misconception=bool(state.get("active_misconception")),
+        bloom_stall_count=state.get("bloom_stall_count", 0),
+    )
+
     return {
-        **state, 
+        **state,
+        "current_register": ctrl_out["register"],
         "agent_b_signal": {
             "correction": b.get("correction_note"),
-            "register_switch": b.get("register_switch"),
+            "register_switch": b.get("register_switch") or ctrl_out["register"],
             "struggle_level": b.get("struggle_level")
         },
         "loop_count": state.get("loop_count", 0) + 1,
         "audit_logs_to_dispatch": logs,
-        "telemetry_events": state.get("telemetry_events", [])
+        "telemetry_events": state.get("telemetry_events", []) + [{"controller": ctrl_out}]
     }
 
 def build_graph():

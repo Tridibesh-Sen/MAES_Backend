@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     upstash_redis_rest_token: str
     
     groq_api_key: str
+    agent_a_groq_api_key: str | None = None
+    agent_b_groq_api_key: str | None = None
+    agent_p_groq_api_key: str | None = None
+    agent_dvs_groq_api_key: str | None = None
+    agent_s_groq_api_key: str | None = None
+    gcd_groq_api_key: str | None = None
+    judge_groq_api_key: str | None = None
     gemini_api_key: str
     openrouter_api_key: str
     mistral_api_key: str

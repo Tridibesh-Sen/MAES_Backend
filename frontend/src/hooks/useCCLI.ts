@@ -20,8 +20,12 @@ export function useCCLI(): {
   const clsRef = useRef(0);
 
   const PAUSE_THRESHOLD_MS = 2000; // >2s gap = typing pause
+  const INACTIVITY_CAP_MS = 15000; // >15s gap = tab switch / AFK inactivity
 
   const onKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (typeof document !== 'undefined' && document.hidden) {
+      return;
+    }
     const now = Date.now();
 
     totalKeyCountRef.current += 1;
@@ -32,8 +36,9 @@ export function useCCLI(): {
 
     if (lastKeyTimeRef.current !== null) {
       const iki = now - lastKeyTimeRef.current;
-      
-      if (iki > PAUSE_THRESHOLD_MS) {
+      if (iki > INACTIVITY_CAP_MS) {
+        // Ignore AFK / tab-switch spikes instead of inflating load
+      } else if (iki > PAUSE_THRESHOLD_MS) {
         // Count as a significant pause
         pauseCountRef.current += 1;
       } else {
