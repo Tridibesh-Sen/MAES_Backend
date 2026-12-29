@@ -40,7 +40,10 @@ async def detect_and_log_misconception(
     If a persistent misconception is detected, logs to gcd_profiles in Neon DB.
     """
     try:
-        client = AsyncGroq(api_key=settings.gcd_groq_api_key or settings.groq_api_key)
+        groq_key = settings.gcd_groq_api_key or settings.groq_api_key or settings.groq_agent_b_key
+        if not groq_key:
+            return
+        client = AsyncGroq(api_key=groq_key)
         response = await client.chat.completions.create(
             model="openai/gpt-oss-20b",
             messages=[

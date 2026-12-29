@@ -163,3 +163,17 @@ Thumbs.db
 lti_private.pem
 lti_public.pem
 test_case.md
+PRD_LLM_Pedagogical_System.md
+MAES_PRD.txt
+
+# Local workspace ignores
+.env
+.env.*
+*.env
+backend/.env
+frontend/.env
+.venv/
+node_modules/
+dist/
+backend/backend/
+DOC-*.pdf

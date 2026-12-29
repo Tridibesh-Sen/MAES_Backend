@@ -47,6 +47,12 @@ async def run_dvs_generator(state: dict) -> dict:
     Generates an inline SVG visual scaffold when Agent B decides DVS_REQUIRED.
     Triggered when student's chronometric_load_score > 0.7 (cognitively overloaded).
     """
+    try:
+        from app.main import increment_agent_call
+        increment_agent_call("dvs")
+    except Exception:
+        pass
+
     student_message = state.get("student_message", "")
     active_misconception = state.get("active_misconception") or "the concept the student is asking about"
     active_sources = state.get("active_sources", "")
@@ -61,13 +67,20 @@ Their known misconception: {active_misconception}
 
 Generate an SVG diagram that visually explains the core concept they are struggling with. Make it clear, labeled, and educational. Output ONLY the raw SVG, starting with <svg."""
 
-    try:
-        client = AsyncGroq(api_key=settings.agent_dvs_groq_api_key or settings.groq_api_key)
-        raw = ""
-        for model_id in ("openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b"):
+    groq_key = settings.agent_dvs_groq_api_key or settings.groq_dvs_key or settings.groq_api_key
+    mistral_key = settings.mistral_agent_a_key or settings.mistral_api_key
+    raw = None
+
+    used_model = None
+    agent_status = "online"
+
+    if groq_key:
+        groq_models = ["openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
+        client = AsyncGroq(api_key=groq_key)
+        for g_model in groq_models:
             try:
                 response = await client.chat.completions.create(
-                    model=model_id,
+                    model=g_model,
                     messages=[
                         {"role": "system", "content": DVS_SYSTEM_PROMPT},
                         {"role": "user", "content": user_prompt}
@@ -76,33 +89,82 @@ Generate an SVG diagram that visually explains the core concept they are struggl
                     max_tokens=1650
                 )
                 raw = (response.choices[0].message.content or "").strip()
-                if raw:
+                if raw and "<svg" in raw:
+                    used_model = g_model
+                    agent_status = "online"
                     break
-            except Exception as model_err:
-                logger.warning(f"[DVS] Model {model_id} failed: {model_err}")
-                continue
+            except Exception as e:
+                logger.warning(f"[DVS] Groq generation ({g_model}) failed: {e}")
 
-        # Extract SVG block robustly
-        svg_match = re.search(r'<svg[\s\S]*?</svg>', raw, re.IGNORECASE)
-        svg_payload = svg_match.group(0) if svg_match else None
+    if (not raw or "<svg" not in raw) and mistral_key:
+        from openai import AsyncOpenAI
+        mistral_client = AsyncOpenAI(api_key=mistral_key, base_url="https://api.mistral.ai/v1")
+        for m_model in ["codestral-latest", "ministral-8b-latest"]:
+            try:
+                response = await mistral_client.chat.completions.create(
+                    model=m_model,
+                    messages=[
+                        {"role": "system", "content": DVS_SYSTEM_PROMPT},
+                        {"role": "user", "content": user_prompt}
+                    ],
+                    temperature=0.3,
+                    max_tokens=3500
+                )
+                raw = (response.choices[0].message.content or "").strip()
+                if raw and "<svg" in raw:
+                    used_model = f"Mistral {m_model}"
+                    agent_status = "fallback"
+                    break
+            except Exception as e:
+                logger.warning(f"[DVS] Mistral fallback ({m_model}) failed: {e}")
+
+    try:
+        from app.main import record_agent_execution
+        record_agent_execution("dvs", agent_status if raw else "fallback", used_model or "Groq DVS")
+    except Exception:
+        pass
+
+    if not raw:
+        return {**state, "dvs_payload": None}
+
+    try:
+        # Robust SVG extraction and sanitization
+        cleaned = re.sub(r'```(?:svg|xml|html)?', '', raw).replace('```', '').strip()
+        svg_match = re.search(r'<svg[\s\S]*?</svg>', cleaned, re.IGNORECASE)
+        
+        if svg_match:
+            svg_payload = svg_match.group(0).strip()
+        elif "<svg" in cleaned:
+            start_idx = cleaned.find("<svg")
+            svg_payload = cleaned[start_idx:].strip()
+            if "</svg>" not in svg_payload:
+                svg_payload += "</svg>"
+        else:
+            svg_payload = None
 
         if not svg_payload or not validate_svg_and_leakage(svg_payload)["valid"]:
             logger.warning("[DVS] LLM did not return a valid/safe SVG block.")
             return {**state, "dvs_payload": None}
 
+        if "xmlns=" not in svg_payload:
+            svg_payload = svg_payload.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
+        if "viewBox=" not in svg_payload and "viewbox=" not in svg_payload:
+            svg_payload = svg_payload.replace("<svg", '<svg viewBox="0 0 800 500"', 1)
+
         # Log the DVS event to Neon
         try:
             from app.db.neon_client import get_neon_pool, log_event
             pool = get_neon_pool()
-            async with pool.acquire() as conn:
-                await conn.execute("""
-                    INSERT INTO dvs_events (session_id, trigger_reason, svg_payload)
-                    VALUES ($1, $2, $3)
-                """,
-                    state.get("session_id", ""),
-                    f"CLS:{state.get('chronometric_load_score', 0.0):.2f} | misconception: {active_misconception[:80]}",
-                    svg_payload
-                )
+            if pool:
+                async with pool.acquire() as conn:
+                    await conn.execute("""
+                        INSERT INTO dvs_events (session_id, trigger_reason, svg_payload)
+                        VALUES ($1, $2, $3)
+                    """,
+                        state.get("session_id", ""),
+                        f"CLS:{state.get('chronometric_load_score', 0.0):.2f} | misconception: {active_misconception[:80]}",
+                        svg_payload
+                    )
             
             await log_event(
                 session_id=state.get("session_id", ""),

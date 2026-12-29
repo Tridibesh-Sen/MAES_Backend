@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 
 _pool = None
 
+
 async def init_neon_pool():
     global _pool
     if not _pool:
@@ -32,23 +33,30 @@ async def init_neon_pool():
             logger.warning(f"Neon pool initialization skipped/failed (fallback to Supabase): {e}")
             _pool = None
 
+
 async def close_neon_pool():
     global _pool
     if _pool:
-        await _pool.close()
+        try:
+            await _pool.close()
+        except Exception as e:
+            logger.warning(f"Error closing Neon pool: {e}")
         _pool = None
         logger.info("Neon database connection pool closed.")
 
+
 def get_neon_pool():
-    if not _pool:
-        raise RuntimeError("Neon connection pool is not initialized.")
+    """Returns the Neon pool if available, otherwise None."""
     return _pool
+
 
 async def log_audit_entry(session_id: str, student_id: str, turn_number: int, data: dict):
     """Logs an agent turn audit event to the Neon database."""
     pool = get_neon_pool()
+    if not pool:
+        return
+
     try:
-        # Construct the metadata JSON payload
         metadata = {
             "turn_number": turn_number,
             "student_message": data.get("student_message"),
@@ -63,44 +71,50 @@ async def log_audit_entry(session_id: str, student_id: str, turn_number: int, da
                 "hint_quality": data.get("score_hint_quality"),
                 "tone": data.get("score_tone"),
                 "correctness": data.get("score_correctness"),
-                "bloom_alignment": data.get("score_bloom_align")
-            }
+                "bloom_alignment": data.get("score_bloom_alignment"),
+            },
         }
-        
+
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO audit_logs (
-                    session_id, student_id, event_type, metadata
-                ) VALUES ($1, $2, $3, $4)
+                INSERT INTO audit_logs (session_id, student_id, event_type, text, status)
+                VALUES ($1, $2, $3, $4, $5)
                 """,
                 session_id,
                 student_id,
-                "agent_b_done",
-                json.dumps(metadata)
+                "audit",
+                json.dumps(metadata),
+                data.get("decision", "APPROVED"),
             )
     except Exception as e:
-        logger.error(f"Failed to log audit entry: {e}")
+        logger.warning(f"Failed to log audit entry to Neon: {e}")
 
-async def log_event(session_id: str, student_id: str, event_type: str, text: str, status: str):
-    """Logs a raw telemetry event to the Neon DB."""
-    pool = get_neon_pool()
+
+async def log_event(session_id: str, student_id: str, event_type: str, text: str, status: str = "info"):
+    """Generic logger for system telemetry events to Neon and memory buffer."""
     try:
-        metadata = {
-            "text": text,
-            "status": status
-        }
+        from app.routes.audit import record_memory_log
+        record_memory_log(session_id, event_type, text, status)
+    except Exception:
+        pass
+
+    pool = get_neon_pool()
+    if not pool:
+        return
+
+    try:
         async with pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO audit_logs (
-                    session_id, student_id, event_type, metadata
-                ) VALUES ($1, $2, $3, $4)
+                INSERT INTO audit_logs (session_id, student_id, event_type, text, status)
+                VALUES ($1, $2, $3, $4, $5)
                 """,
                 session_id,
                 student_id,
                 event_type,
-                json.dumps(metadata)
+                text,
+                status,
             )
     except Exception as e:
         logger.error(f"Failed to log event: {e}")
@@ -117,6 +131,8 @@ async def upsert_concept_memory(
 ):
     """Persists cross-session concept mastery, stability, and retention in Neon DB."""
     pool = get_neon_pool()
+    if not pool:
+        return
     async with pool.acquire() as conn:
         await conn.execute(
             """
@@ -139,6 +155,8 @@ async def upsert_concept_memory(
 async def get_student_memory_profile(student_id: str) -> list[dict]:
     """Fetches persisted cross-session concept memory states for a learner."""
     pool = get_neon_pool()
+    if not pool:
+        return []
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             """
@@ -149,4 +167,3 @@ async def get_student_memory_profile(student_id: str) -> list[dict]:
             student_id,
         )
         return [dict(r) for r in rows]
-

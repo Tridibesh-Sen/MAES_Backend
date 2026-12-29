@@ -3,7 +3,7 @@
     "seed": 42,
     "execution_mode": "local_deterministic_stochastic_simulation",
     "live_llm_api_calls": 0,
-    "total_runtime_ms": 113.21,
+    "total_runtime_ms": 107.34,
     "n_personas": 8,
     "dag_nodes": 10
   },
@@ -132,8 +132,8 @@
       "mean_final_mastery": 0.3927,
       "mean_final_bloom": 2.625,
       "revision_trigger_rate": 0.0,
-      "local_latency_mean_ms": 0.0838,
-      "local_latency_p95_ms": 0.1156,
+      "local_latency_mean_ms": 0.0463,
+      "local_latency_p95_ms": 0.052,
       "avg_tokens_in_per_turn": 630.0,
       "avg_tokens_out_per_turn": 160.0,
       "analytical_cost_per_1k_turns_usd": 0.0443
@@ -156,8 +156,8 @@
       "mean_final_mastery": 0.6473,
       "mean_final_bloom": 3.3125,
       "revision_trigger_rate": 0.0,
-      "local_latency_mean_ms": 0.0535,
-      "local_latency_p95_ms": 0.0795,
+      "local_latency_mean_ms": 0.0429,
+      "local_latency_p95_ms": 0.0495,
       "avg_tokens_in_per_turn": 630.0,
       "avg_tokens_out_per_turn": 160.0,
       "analytical_cost_per_1k_turns_usd": 0.0443
@@ -180,8 +180,8 @@
       "mean_final_mastery": 0.7863,
       "mean_final_bloom": 3.8125,
       "revision_trigger_rate": 0.2,
-      "local_latency_mean_ms": 0.0892,
-      "local_latency_p95_ms": 0.1032,
+      "local_latency_mean_ms": 0.1037,
+      "local_latency_p95_ms": 0.1048,
       "avg_tokens_in_per_turn": 1354.0,
       "avg_tokens_out_per_turn": 348.0,
       "analytical_cost_per_1k_turns_usd": 2.0886
@@ -204,8 +204,8 @@
       "mean_final_mastery": 0.8177,
       "mean_final_bloom": 3.7,
       "revision_trigger_rate": 0.1583,
-      "local_latency_mean_ms": 0.1025,
-      "local_latency_p95_ms": 0.0889,
+      "local_latency_mean_ms": 0.0824,
+      "local_latency_p95_ms": 0.0912,
       "avg_tokens_in_per_turn": 1373.2,
       "avg_tokens_out_per_turn": 381.5,
       "analytical_cost_per_1k_turns_usd": 2.1896

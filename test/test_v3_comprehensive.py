@@ -53,7 +53,7 @@ def test_sanitizer_preserves_math_and_blocks_xss():
     for raw, expected in cases:
         assert sanitize_student_input(raw) == expected
     wrapped = wrap_for_llm("hello")
-    assert wrapped.startswith("<student_input>") and wrapped.endswith("</student_input>")
+    assert "<student_turn>" in wrapped and "</student_turn>" in wrapped
 
 
 def test_controller_session_isolation_anti_windup_and_hysteresis():
